@@ -4,6 +4,7 @@ targets:
   EffectApp:
     type: application
     platform: iOS
+    scheme: {}
     deploymentTarget: "15.0"
     sources:
       - Sources
