@@ -1,0 +1,140 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+body{margin:0;background:#000;color:#eee;font:16px sans-serif;height:100vh;overflow:hidden;user-select:none}
+#clock{position:fixed;top:6px;right:8px;z-index:9;pointer-events:none}
+#ui{height:100%;overflow:auto;padding:40px 18px;box-sizing:border-box}
+button,select{font-size:17px;padding:10px;margin:6px 0;width:100%}
+label{display:block;margin:10px 0}input[type=range]{width:100%}
+.slot{display:inline-block;margin:4px;position:relative;vertical-align:top}.slot img{width:64px;height:64px;object-fit:contain;border:1px solid #666}
+.x{position:absolute;right:0;top:0;width:auto;padding:0 6px;margin:0}
+#stage{position:fixed;inset:0;touch-action:none;background:center/cover;display:none}
+.it{position:absolute;left:0;top:0;filter:drop-shadow(3px 4px 5px #000)}.coin{border-radius:50%}
+*{-webkit-user-select:none;-webkit-touch-callout:none;box-sizing:border-box}
+#ui{background:#f7f5fd;color:#14123a;padding:calc(env(safe-area-inset-top) + 36px) 14px 30px}
+#clock{top:calc(env(safe-area-inset-top) + 6px);padding:2px;pointer-events:auto;font-size:15px}
+.sec{background:#fff;border-radius:14px;padding:6px 14px;margin:10px 0;box-shadow:0 1px 6px #0001}
+input{accent-color:#4a1fe0}small{display:block;color:#667}b.v{float:right;background:#e8e0fc;color:#4a1fe0;border-radius:10px;padding:4px 14px}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:#667}.row{display:flex;gap:8px}.row label{flex:1}
+button{border:1px solid #ccc;border-radius:10px;background:#fff;color:#14123a}.ok{background:#4a1fe0;color:#fff}
+.bar{position:sticky;bottom:-30px;background:#f7f5fd;padding-bottom:env(safe-area-inset-bottom)}
+.slot img{width:80px;height:80px;border:1px dashed #bbc;border-radius:8px}.wide{display:block}.wide img{width:100%;height:90px;object-fit:cover}.off{opacity:.4;pointer-events:none}
+</style>
+<div id="clock"></div><div id="ui"></div><div id="stage"></div>
+<script>
+const URL_ID='https://raw.githubusercontent.com/rajeeb-ta/files/refs/heads/main/YEKS/Identity.json';
+const $=s=>document.querySelector(s),ui=$('#ui'),stage=$('#stage'),ID=N.id(),coinDef=i=>[0,1].map(s=>`defaultCoins/${i}_${s}.jpg`);
+let S=Object.assign({reg:false,opts:['Cards'],effect:'Cards',shk:50,vib:70,tap:false,shake:true,preset:false,count:1,mode:'Individual',suit:true,rank:true,bg:'',bgName:'',
+backs:['defaultBack/card_back_red.png','defaultBack/card_back_blue.png',''],back:0,cardInit:'Face',pairs:[0,1,2].map(coinDef),pair:0,coins:1,coinInit:'Heads-up',zc:1,zo:1},JSON.parse(localStorage.s||'{}'));
+let D,screen='',items=[],queue=[],showing=false,g=[0,0],lastShake=0,lastBuzz=-1;
+const save=()=>{try{localStorage.s=JSON.stringify(S)}catch(e){alert('Storage full: use smaller images')}};
+const play=n=>new Audio(`sounds/${n}.mp3`).play().catch(()=>{});
+const btn=(t,f)=>`<button onclick="${f}">${t}</button>`;
+
+setInterval(()=>{const d=new Date(),s=d.getSeconds(),p=n=>String(n).padStart(2,'0'),pend=screen=='run'&&S.effect=='Cards'&&S.preset&&!showing;
+$('#clock').textContent=(pend?'* ':'')+`${p(d.getHours()%12||12)}:${p(d.getMinutes())}:${p(s)} ${d.getHours()<12?'AM':'PM'}`;
+if(pend&&s%10==0&&lastBuzz!=s){N.buzz(40,Math.round(S.vib*2.55));lastBuzz=s}},100);
+
+async function check(msg){try{const j=await(await fetch(URL_ID,{cache:'no-store'})).json();
+ if(j.mids.includes(ID))S.reg=true;
+ const grant=j.permissions[ID]??j.default;
+ S.opts=j.options.filter((o,i)=>grant>>i&1).map(o=>o.name);
+ if(!S.opts.includes(S.effect))S.effect=S.opts[0];
+ save();if(S.reg&&screen=='reg')main();else if(screen=='main')main();else if(msg)alert('Not registered yet')
+}catch(e){if(msg)alert('Could not check. Are you online?')}}
+
+function show(name,html){screen=name;stage.style.display='none';ui.style.display='';$('#clock').style.color='#14123a';ui.innerHTML=html}
+function reg(){show('reg',`<h2>Registration</h2><p>Registration ID:<br><b style="font-size:24px">${ID}</b></p>${btn('Copy ID','N.copy(ID)')}
+<p><a href="#" style="color:#6cf" onclick="check(1)">Check again</a></p><p>e-mail the registration ID to rajeeb.t.a@gmail.com</p>${btn('Exit','N.exit()')}`)}
+function main(){show('main',`<h2>Effect: ${S.effect||'none available'}</h2>${btn('Start','start()')}${btn('Options','options()')}${btn('Exit','N.exit()')}`)}
+
+const range=(k,t,sub,a,b,lo,hi)=>`<label>${t}<b class="v">${D[k]}</b><small>${sub}</small><input type="range" min="${a}" max="${b}" value="${D[k]}" oninput="D.${k}=+this.value;this.parentNode.querySelector('.v').textContent=this.value"><span class="ends"><span>${lo}</span><span>${hi}</span></span></label>`;
+const box=(k,t,sub='')=>`<label><input type="checkbox" ${D[k]?'checked':''} onchange="D.${k}=this.checked;form()"> ${t}<small>${sub}</small></label>`;
+const radios=(k,a)=>'<div class="row">'+a.map(v=>`<label><input type="radio" name="${k}" ${D[k]===v?'checked':''} onchange="D.${k}='${v}'"> ${v}</label>`).join('')+'</div>';
+const sec=h=>`<div class="sec">${h}</div>`;
+const slot=(path,src)=>`<span class="slot"><label>${src?`<img src="${src}">`:'<img alt="+ Add image">'}<input type="file" accept="image/*" hidden onchange="load(this,'${path}')"></label>${src?`<button class="x" onclick="put('${path}','')">x</button>`:''}</span>`;
+function put(path,v){const k=path.split('.'),last=k.pop();k.reduce((o,i)=>o[i],D)[last]=v;form()}
+function load(input,path){if(path=='bg')D.bgName=input.files[0].name;const im=new Image(),u=URL.createObjectURL(input.files[0]);im.onload=()=>{
+ const max=path=='bg'?1200:400,f=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
+ c.width=im.width*f;c.height=im.height*f;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ put(path,path=='bg'?c.toDataURL('image/jpeg',.85):c.toDataURL());URL.revokeObjectURL(u)};im.src=u}
+function options(){D=JSON.parse(JSON.stringify(S));form()}
+function form(){const y=ui.scrollTop,cards=D.effect=='Cards',what=cards?'card':'coin';
+let h=`<h2><span onclick="main()">←</span> Options</h2><small>Configure encounter behavior</small>`
++sec(`<label>🪄 Effect<select onchange="D.effect=this.value;form()">${S.opts.map(o=>`<option ${o==D.effect?'selected':''}>${o}</option>`).join('')}</select><small>Choose how the ${what} appears when revealed</small></label>`)
++sec(range('shk','📳 Shake sensitivity','Higher = easier triggering',0,100,'Low','High')+(cards?range('vib','〰️ Vibration','Intensity when the card is revealed',0,100,'Off','Strong'):''))
++sec(box('tap','enable Tap','Tap on the phone to display '+what)+box('shake','enable Shake','Shake phone to display '+what));
+if(cards)h+=sec(box('preset','Pre-set')+`<div class="${D.preset?'':'off'}">`+range('count','Count','Number of cards to display',1,3,1,3)+radios('mode',['Individual','Together'])+'<div class="row">'+box('suit','Suit')+box('rank','Rank')+'</div></div>');
+h+=sec(`<p>🖼️ Background image</p><div class="wide">${slot('bg',D.bg)}</div>${D.bg?`<small>Selected: ${D.bgName.replace(/[<>&]/g,'')} (tap image to change)</small>`:''}`);
+if(cards)h+=sec('<p>🂠 Card Backside <small>Up to 3 images. Select one.</small></p>'+D.backs.map((b,i)=>`<span class="slot">${slot('backs.'+i,b)}<br><input type="radio" name="b" ${D.back==i?'checked':''} onchange="D.back=${i}"></span>`).join(''))+sec('<p>👁️ Initially display</p>'+radios('cardInit',['Face','Reverse']));
+else h+=sec('<p>🪙 Coin Images <small>Up to 3 pairs: Head, Tails</small></p>'+D.pairs.map((p,i)=>`<div><input type="radio" name="p" ${D.pair==i?'checked':''} onchange="D.pair=${i}">${slot(`pairs.${i}.0`,p[0])}${slot(`pairs.${i}.1`,p[1])}</div>`).join(''))+sec(range('coins','Number of coins','How many coins to flip at once',1,5,1,5))+sec('<p>👁️ Initially display</p>'+radios('coinInit',['Heads-up','Tails-up','Mixed']));
+ui.innerHTML=h+`<div class="bar row">${btn('Cancel','main()')}<button class="ok" onclick="ok()">OK</button></div>`;screen='opt';ui.scrollTop=y}
+function ok(){if(!D.tap&&!D.shake)return alert('Enable Tap or Shake');
+ if(D.effect=='Cards'){if(D.preset&&!D.suit&&!D.rank)return alert('Enable Suit or Rank');
+  if(!D.backs[D.back])return alert('Selected card back is empty')}
+ else if(D.pairs[D.pair].includes(''))return alert('Selected coin pair is incomplete');
+ S=D;save();main()}
+
+function start(){if(!S.effect)return;screen='run';ui.style.display='none';$('#clock').style.color='#eee';stage.style.display='block';stage.style.backgroundImage=S.bg?`url(${S.bg})`:'none';clear();queue=[];showing=false}
+function clear(){stage.innerHTML='';items=[]}
+function back(){if(screen=='run'||screen=='opt'){clear();main()}else N.exit()}
+function rankNow(){const s=new Date().getSeconds(),d=s%10;if(!d)return 10;return Math.floor(s/10)%2?d:11+(d-1)%3}
+const suitAt=(x,y)=>[['clubs','spades'],['hearts','diamonds']][+(y>innerHeight/2)][+(x>innerWidth/2)];
+
+// pt is null for a shake
+function trigger(pt){if(screen!='run'||items.length)return;
+ if(S.effect=='Coins'){if(pt?!S.tap:!S.shake)return;coins();play('coin-appear');return}
+ const need=S.mode=='Together'?S.count:1;
+ if(S.preset&&!showing){if(!pt)return;
+  queue.push({suit:S.suit&&suitAt(...pt),rank:S.rank&&rankNow()});N.buzz(60,Math.round(S.vib*2.55));
+  if(queue.length>=need)showing=true;return}
+ if(pt?!S.tap&&S.preset:!S.shake)return;
+ const q=S.preset?queue[0]:{};
+ // without a touch there is no screen area, so the suit must already be set
+ if(!pt&&!q.suit)return;
+ const suit=q.suit||suitAt(...pt),rank=q.rank||rankNow();
+ N.buzz(80,Math.round(S.vib*2.55));
+ if(S.preset){queue.shift();if(!queue.length)showing=false}
+ add([`cards/${suit}_${rank}.png`,S.backs[S.back]],S.cardInit=='Face'?0:1,false);if(!pt)play('shake')}
+function coins(){const n=S.coins;let f=Array.from({length:n},()=>S.coinInit=='Tails-up'?1:S.coinInit=='Mixed'?+(Math.random()<.5):0);
+ if(S.coinInit=='Mixed'&&n>1&&f.every(v=>v==f[0]))f[0]^=1;f.forEach(v=>add(S.pairs[S.pair],v,true))}
+function add(src,face,coin){const el=new Image();el.src=src[face];el.className='it'+(coin?' coin':'');el.draggable=false;
+ const it={el,src,face,coin,x:innerWidth*(coin?.2+Math.random()*.6:.5),y:innerHeight*(coin?.25+Math.random()*.5:.5),vx:0,vy:0};
+ el.it=it;size(it);if(coin)el.style.height=el.style.width;stage.append(el);items.push(it)}
+const size=it=>it.el.style.width=innerWidth*(it.coin?.28*S.zc:.6*S.zo)+'px';
+
+window.accel=(x,y,z)=>{g=[-x,y];const now=Date.now();
+ if(Math.hypot(x,y,z)-9.8>24-S.shk*.19&&now-lastShake>1000){lastShake=now;trigger(null)}};
+
+function frame(){for(const it of items){const w=it.el.offsetWidth,h=it.el.offsetHeight;
+ if(!it.held&&!it.gone){it.vx=(it.vx+g[0]*.08)*.96;it.vy=(it.vy+g[1]*.08)*.96}
+ if(!it.held){it.x+=it.vx;it.y+=it.vy}
+ if(!it.held&&!it.gone&&w)for(const[p,v,half,max]of[['x','vx',w/2,innerWidth],['y','vy',h/2,innerHeight]]){
+  const c=Math.max(half,Math.min(max-half,it[p]));if(c!=it[p]){if(it.coin&&Math.abs(it[v])>3)play('coin-hit-sides');it[p]=c;it[v]*=-.45}}
+ if(it.coin&&!it.gone&&!it.held)for(const o of items){if(o==it||o.gone)continue;
+  const dx=it.x-o.x,dy=it.y-o.y,d=Math.hypot(dx,dy)||1,m=w*.65;if(d<m){it.x+=dx/d*(m-d)*.1;it.y+=dy/d*(m-d)*.1}}
+ it.el.style.transform=`translate(${it.x-w/2}px,${it.y-h/2}px)`;
+ if(it.gone&&(it.x<-w||it.x>innerWidth+w||it.y<-h||it.y>innerHeight+h)){it.el.remove();items.splice(items.indexOf(it),1)}}
+ requestAnimationFrame(frame)}
+
+const P=new Map();let pinch=null,tapT=0,tapIt=null;
+function fling(it,vx,vy){const v=Math.hypot(vx,vy)||1,s=Math.max(v,18);it.vx=vx/v*s;it.vy=vy/v*s;it.gone=true;it.held=false;if(!it.coin)play('slide')}
+const dist=()=>{const[a,b]=[...P.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);const it=e.target.it;
+ P.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:e.timeStamp,vx:0,vy:0,it});if(it&&!it.gone)it.held=true;
+ if(P.size==2&&items.length){const i=it||items[0];pinch={d:dist(),coin:i.coin,z:i.coin?S.zc:S.zo}}};
+stage.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y,dt=Math.max(1,e.timeStamp-p.t);
+ Object.assign(p,{x:e.clientX,y:e.clientY,t:e.timeStamp,vx:dx/dt,vy:dy/dt});
+ if(pinch){if(P.size<2)return;S[pinch.coin?'zc':'zo']=Math.max(.4,Math.min(2.5,pinch.z*dist()/pinch.d));items.forEach(i=>{size(i);if(i.coin)i.el.style.height=i.el.style.width});return}
+ const it=p.it;if(it&&!it.gone){it.x+=dx;it.y+=dy;
+  const moved=Math.hypot(p.x-p.sx,p.y-p.sy)>30,edge=p.x<20||p.y<20||p.x>innerWidth-20||p.y>innerHeight-20;if(moved&&edge)fling(it,dx,dy)}};
+stage.onpointerup=stage.onpointercancel=e=>{const p=P.get(e.pointerId);if(!p)return;P.delete(e.pointerId);
+ if(pinch){if(!P.size){pinch=null;save()}items.forEach(i=>i.held=false);return}
+ const it=p.it,still=Math.hypot(p.x-p.sx,p.y-p.sy)<12;
+ if(!it){if(still)trigger([p.x,p.y]);return}
+ if(it.gone)return;it.held=false;
+ if(still){if(tapIt==it&&e.timeStamp-tapT<350){it.face^=1;it.el.src=it.src[it.face];it.el.animate({scale:['0 1','1 1']},200);tapIt=null}else{tapIt=it;tapT=e.timeStamp}}
+ else if(e.timeStamp-p.t<80&&Math.hypot(p.vx,p.vy)>.8)fling(it,p.vx*16,p.vy*16);
+ else it.vx=it.vy=0};
+let hold;$('#clock').onpointerdown=()=>hold=setTimeout(()=>screen=='run'&&back(),1000);$('#clock').onpointerup=$('#clock').onpointercancel=()=>clearTimeout(hold);
+frame();S.reg?main():reg();check();
+</script>

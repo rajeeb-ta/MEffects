@@ -1,0 +1,19 @@
+name: EffectApp
+options: { bundleIdPrefix: com.yeks }
+targets:
+  EffectApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - Sources
+      - path: ../app/src/main/assets
+        type: folder
+    settings: { TARGETED_DEVICE_FAMILY: "1", SWIFT_VERSION: "5.0" }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Effect
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: Take a photo to use in the app
